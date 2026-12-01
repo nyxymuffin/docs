@@ -70,6 +70,7 @@ gnss:
 | `alfred.dataTypes.gateway` | `true` | Publish gateway information |
 | `alfred.dataTypes.node` | `true` | Publish node information |
 | `alfred.dataTypes.position` | `true` | Publish GPS positions |
+| `comms.interface` | value of `meshNetInterface` | Interface for talkgroup RTP audio |
 
 ### Hot Reload
 
