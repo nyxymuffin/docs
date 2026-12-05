@@ -85,6 +85,7 @@ The lost radio keeps the old key, which no longer matches anyone.
 ## Limits
 
 - Up to **8 groups** per radio.
+- **Members can reach each other's radios.** A group's firewall zone accepts input, so any member can reach another member's own services (web UI, SSH) on its group address.
 - **Voice is not moved into a group.** Push-to-talk talkgroups stay on the mesh network. A later change can move voice onto a group bridge.
 - **ATAK CoT stays on the mesh**, in the clear to every mesh member.
 - **Multicast inside a group is flooded.** batman-adv cannot see into MACsec frames to optimise multicast, so group multicast reaches every radio on the mesh (still encrypted).
@@ -120,7 +121,9 @@ Common causes of **No peers** or **Failed**:
 - **Ciphers differ.** The cipher travels with the key, so a re-shared key fixes this too.
 - **The MACsec kernel module is missing.** `lsmod | grep macsec` should list `macsec`. Images with group keying include `kmod-macsec` and `wpa_supplicant_macsec`.
 
-Group keys live in `/etc/openmanetd/groupkeys/` (one root-only file per group) and survive firmware upgrades. Never copy these files off a radio; share keys with **Show key** instead.
+Group keys live in `/etc/openmanetd/groupkeys/` (one root-only file per group) and survive firmware upgrades. Never copy these files off a radio; share keys with **Show key** instead. Deleting a group removes its file, but flash storage can keep old blocks, so treat a radio that held a key as holding it until the group is rotated.
+
+If groups do not come back after a reboot, `logread -e "MACsec groups"` shows the restore attempts. The radio retries for about five minutes while the mesh comes up; after that, toggle the group off and on in Settings → Groups.
 
 ---
 
