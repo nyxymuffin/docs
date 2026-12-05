@@ -160,6 +160,7 @@ The Settings area replaces the parts of LuCI most operators actually touch. It's
 | **General** | Hostname, comms enable/control source/debug, openmanetd restart, password change, Whisper model manager, raw YAML view |
 | **Wireless** | HaLow + 2.4/5 GHz radio settings: SSID, channel, TX power, country code |
 | **Network** | LAN/DHCP, gateway-mode WAN, static routes |
+| **Groups** | MACsec groups: create, share and join group keys by QR code, live group state (see [MACsec Groups](./macsec-groups)) |
 | **Firmware** | View current image, upload a new firmware image, schedule reboot |
 | **Terminal** | In-browser shell to the node — handy for nodes you can't reach over SSH |
 | **Logs** | Live tail of `openmanetd` and system logs with filter / search |
@@ -215,3 +216,4 @@ The Settings area replaces the parts of LuCI most operators actually touch. It's
 - [GNSS / GPS](./gnss) — GPS subsystem the GPS page visualizes.
 - [OpenMANETd Daemon](./openmanetd) — the daemon that hosts the Web UI and serves it over Connect RPC.
 - [Networking](./networking) — mesh addressing, so you know which IP to hit from your client.
+- [MACsec Groups](./macsec-groups) — per-group encryption behind the Groups tab.
