@@ -37,7 +37,7 @@ To give a mesh without GPS one common time, set `timesync.alwaysBroadcast: true`
 
 ### Internet time
 
-Nodes do not use internet NTP servers. Plain NTP to public servers is neither encrypted nor authenticated, so openmanetd removes the default pool servers from the node's NTP settings.
+Nodes do not use internet NTP servers. Plain NTP to public servers is neither encrypted nor authenticated, so openmanetd removes the server list from the node's NTP settings. It keeps a copy in `/etc/openmanetd/ntp-servers.saved` and puts the list back if time sync is disabled.
 
 ---
 
@@ -73,7 +73,7 @@ timesync:
   alwaysBroadcast: false
 ```
 
-With `enable: false`, openmanetd leaves ntpd alone.
+With `enable: false`, openmanetd undoes its setup at the next start: it removes its ntpd fragment and key, restores the saved NTP server list and takes its DHCP option 42 back out, then leaves ntpd alone. GNSS and `alwaysBroadcast` changes take effect when openmanetd restarts.
 
 ### Files openmanetd writes
 
@@ -92,5 +92,11 @@ Do not edit the first two by hand; openmanetd overwrites them.
 **Clients stay unsynchronized.** Check that at least one node reports a GPS fix on the GNSS page and shows **GPS node · broadcasting** in the Mesh Time panel. Clients follow the next broadcast, so allow up to a minute after the GPS node is synchronized.
 
 **A node shows ORPHAN while a GPS node is up.** It does not hear authenticated broadcasts. Check that it has the same mesh passphrase and mesh ID as the GPS node, and that it reaches the GPS node over the mesh.
+
+**The panel says a file in /etc/ntpd.d configures the gpsd refclocks.** Older Raven and Venice images ship `/etc/ntpd.d/gps.conf`. ntpd uses its refclock lines instead of openmanetd's, which makes NMEA and PPS disagree. Remove the file and restart ntpd.
+
+**The panel says system.ntp.interface limits ntpd.** ntpd only listens on the interfaces listed there. Add the mesh interface (`ahwlan`) or remove the option.
+
+**A GPS node with PPS never reaches PPS.** If the PPS source stays unreachable for five minutes, openmanetd falls back to NMEA time and logs a warning. Check that gpsd is given the PPS device.
 
 **Mesh not configured yet.** Before the setup wizard has run there is no mesh passphrase to derive the key from, and the panel shows that as a configuration message.
