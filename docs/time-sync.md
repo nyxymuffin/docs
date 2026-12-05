@@ -31,9 +31,15 @@ openmanetd also seeds ntpd's frequency file at boot from a copy it keeps on flas
 
 ### No GPS node on the mesh
 
-Without a GPS node, every node falls back to ntpd's orphan mode at stratum 10. Each node then keeps running on its own clock, and the Web UI shows **ORPHAN**: the clock is not known to be correct. Treat orphan time as unsynchronized for anything that needs the real time.
+Without a GPS node, every node falls back to ntpd's orphan mode, and the nodes elect one of themselves as the mesh's **time anchor** so they still share one time:
 
-To give a mesh without GPS one common time, set `timesync.alwaysBroadcast: true` on a single node. That node then broadcasts its time even without a receiver, at stratum 8 instead of the orphan stratum 10, and every other node follows it. The Web UI still shows **ORPHAN** on all of them, naming the anchor node: they agree with each other, but the time is only as correct as the anchor's clock. A GPS node, when one appears, takes over at stratum 1.
+- A node that hears neither a GPS node nor an anchor for five to eight minutes (the spread avoids several nodes starting at once) starts broadcasting its own clock at stratum 8, below the orphan stratum 10 the others run at, so every node follows it.
+- An anchor that hears a GPS node, or another anchor with a lower mesh address, stops broadcasting. That leaves one anchor per mesh, the same airtime as one GPS node.
+- If the anchor disappears, the others notice once its broadcasts stop reaching them (about eight minutes) and elect a new one.
+
+The Web UI shows **ORPHAN** on every node in this state, naming the anchor it follows: the nodes agree with each other, but the time is only as correct as the anchor's clock. Treat orphan time as unsynchronized for anything that needs the real time. A GPS node, when one appears, takes over at stratum 1 and the anchor stands down.
+
+To choose the anchor yourself, set `timesync.alwaysBroadcast: true` on one node. It broadcasts all the time, so no other node is elected while it is reachable; when a GPS node is present it keeps broadcasting, relaying the GPS time.
 
 ### Internet time
 
@@ -68,8 +74,8 @@ In `/etc/openmanetd/config.yml`:
 timesync:
   # Manage ntpd for mesh time (default: true)
   enable: true
-  # Broadcast even without a GPS receiver; set on one node per mesh to
-  # give a mesh without GPS one common time (default: false)
+  # Always broadcast, even without a GPS receiver: makes this node the time
+  # anchor instead of the elected one (default: false)
   alwaysBroadcast: false
 ```
 

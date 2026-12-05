@@ -54,7 +54,7 @@ gnss:
 timesync:
   # Manage ntpd for mesh time (default: true)
   enable: true
-  # Broadcast even without a GPS receiver (default: false)
+  # Always broadcast, even without a GPS receiver: pins the time anchor (default: false)
   alwaysBroadcast: false
 
 ```
@@ -72,7 +72,7 @@ timesync:
 | `gnss.sendAsExternalGNSSSource.sendAsNMEA` | `true` | Send position as NMEA sentences |
 | `gnss.sendAsExternalGNSSSource.sendAsCoT` | `true` | Send position as CoT messages |
 | `timesync.enable` | `true` | Manage ntpd for mesh time sync (see [Mesh Time Sync](/time-sync)) |
-| `timesync.alwaysBroadcast` | `false` | Broadcast mesh time even without a GPS receiver |
+| `timesync.alwaysBroadcast` | `false` | Always broadcast mesh time, even without a GPS receiver; makes this node the time anchor instead of the elected one |
 | `alfred.mode` | `primary` | Alfred synchronization mode |
 | `alfred.batInterface` | `bat0` | BATMAN-adv interface name |
 | `alfred.socketPath` | `/var/run/alfred.sock` | Alfred Unix socket |
