@@ -115,6 +115,12 @@ Read the supplicant log (it logs to syslog as `wpa_supplicant`):
 logread -e wpa_supplicant
 ```
 
+**After a mesh split heals,** traffic between the key server and a radio that rejoined can stay down for up to about a minute while every radio still shows **Secured**. This is a known issue in the supplicant: the key server sometimes misses the returning radio's key. openmanetd checks every 5 seconds. When the key server is missing a live member's key for 20 seconds, openmanetd restarts that group's supplicant, at most every 30 seconds. Each restart logs a warning:
+
+```sh
+logread -e "missed a member's key"
+```
+
 Common causes of **No peers** or **Failed**:
 
 - **Keys differ.** Compare fingerprints on both radios. If they differ, share the key again.
