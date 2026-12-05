@@ -33,7 +33,7 @@ openmanetd also seeds ntpd's frequency file at boot from a copy it keeps on flas
 
 Without a GPS node, every node falls back to ntpd's orphan mode at stratum 10. Each node then keeps running on its own clock, and the Web UI shows **ORPHAN**: the clock is not known to be correct. Treat orphan time as unsynchronized for anything that needs the real time.
 
-To give a mesh without GPS one common time, set `timesync.alwaysBroadcast: true` on a single node. That node then broadcasts its time even without a receiver, and the other nodes follow it.
+To give a mesh without GPS one common time, set `timesync.alwaysBroadcast: true` on a single node. That node then broadcasts its time even without a receiver, at stratum 8 instead of the orphan stratum 10, and every other node follows it. The Web UI still shows **ORPHAN** on all of them, naming the anchor node: they agree with each other, but the time is only as correct as the anchor's clock. A GPS node, when one appears, takes over at stratum 1.
 
 ### Internet time
 
