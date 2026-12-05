@@ -50,6 +50,13 @@ gnss:
     # Send position as Cursor-on-Target (CoT) (default: false)
     sendAsCoT: true
 
+# Mesh time sync (see the Mesh Time Sync page)
+timesync:
+  # Manage ntpd for mesh time (default: true)
+  enable: true
+  # Broadcast even without a GPS receiver (default: false)
+  alwaysBroadcast: false
+
 ```
 
 ### Configuration Defaults
@@ -64,6 +71,8 @@ gnss:
 | `gnss.source` | `internal` | Use a local gpsd receiver (`internal`) or CoT from a directly connected EUD (`external_cot`) |
 | `gnss.sendAsExternalGNSSSource.sendAsNMEA` | `true` | Send position as NMEA sentences |
 | `gnss.sendAsExternalGNSSSource.sendAsCoT` | `true` | Send position as CoT messages |
+| `timesync.enable` | `true` | Manage ntpd for mesh time sync (see [Mesh Time Sync](/time-sync)) |
+| `timesync.alwaysBroadcast` | `false` | Broadcast mesh time even without a GPS receiver |
 | `alfred.mode` | `primary` | Alfred synchronization mode |
 | `alfred.batInterface` | `bat0` | BATMAN-adv interface name |
 | `alfred.socketPath` | `/var/run/alfred.sock` | Alfred Unix socket |

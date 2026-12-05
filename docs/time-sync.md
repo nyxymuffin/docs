@@ -1,0 +1,96 @@
+---
+layout: default
+title: Mesh Time Sync
+nav_order: 13
+permalink: /time-sync
+description: Keeping every node's clock correct from the mesh itself, with GPS nodes as the time source and no internet.
+---
+
+# Mesh Time Sync
+
+Every OpenMANET node keeps accurate time from the mesh itself, without internet access. Nodes with a GPS receiver broadcast authenticated NTP time to the mesh about once a minute. Every other node follows those broadcasts and serves NTP to the EUDs attached to it.
+
+Correct time matters beyond the clock display: TLS certificate checks, log correlation across nodes and TAK timestamps all depend on it. Raspberry Pi based nodes have no real-time clock and boot with a wrong time until something sets it.
+
+---
+
+## How It Works
+
+openmanetd manages `ntpd` on every node and decides each node's role on its own:
+
+| Node | Gets time from | Sends to the mesh |
+|------|----------------|-------------------|
+| GPS node (gpsd reports a receiver) | The receiver through gpsd, using PPS when the board has a PPS source | An authenticated NTP broadcast every 64 s |
+| Any other node | The broadcasts of the GPS nodes it hears | Nothing; it serves time to its EUDs |
+
+There is nothing to configure for the role. When gpsd reports a receiver, openmanetd adds the GPS reference clocks and the broadcast; when the receiver goes away, the node becomes a client again. A client that hears several GPS nodes lets ntpd choose between them, and a GPS node that loses its fix stops being chosen.
+
+Broadcasts are authenticated with an AES-128-CMAC key that every node derives from the mesh passphrase and mesh ID, so no extra key has to be distributed. Unauthenticated broadcasts are ignored. Anyone who knows the mesh passphrase could send time, which is the same trust boundary as joining the mesh.
+
+openmanetd also seeds ntpd's frequency file at boot from a copy it keeps on flash, so a node is synchronized at its first broadcast after boot instead of spending five minutes measuring its oscillator first.
+
+### No GPS node on the mesh
+
+Without a GPS node, every node falls back to ntpd's orphan mode at stratum 10. Each node then keeps running on its own clock, and the Web UI shows **ORPHAN**: the clock is not known to be correct. Treat orphan time as unsynchronized for anything that needs the real time.
+
+To give a mesh without GPS one common time, set `timesync.alwaysBroadcast: true` on a single node. That node then broadcasts its time even without a receiver, and the other nodes follow it.
+
+### Internet time
+
+Nodes do not use internet NTP servers. Plain NTP to public servers is neither encrypted nor authenticated, so openmanetd removes the default pool servers from the node's NTP settings.
+
+---
+
+## EUDs
+
+Each node answers NTP queries from the mesh subnet and adds DHCP option 42 (NTP server) to the mesh DHCP pool, pointing each EUD at the node that gave it its address.
+
+Not every EUD uses option 42. Android ignores it and takes time from GPS or the cellular network. Linux EUDs using systemd-networkd or NetworkManager can use it; on others, point the NTP client at the node's mesh address by hand.
+
+---
+
+## Status
+
+The **GPS / GNSS** page in the Web UI has a **Mesh Time** panel showing:
+
+- whether the clock is synchronized, in orphan mode, or not synchronized
+- the source: the local GPS (PPS or NMEA), or a mesh broadcast and the node it came from
+- the node's role, stratum, offset, jitter and root dispersion
+- ntpd's view of each source, with the same tally characters as `ntpq -p`
+
+---
+
+## Configuration
+
+In `/etc/openmanetd/config.yml`:
+
+```yaml
+timesync:
+  # Manage ntpd for mesh time (default: true)
+  enable: true
+  # Broadcast even without a GPS receiver; set on one node per mesh to
+  # give a mesh without GPS one common time (default: false)
+  alwaysBroadcast: false
+```
+
+With `enable: false`, openmanetd leaves ntpd alone.
+
+### Files openmanetd writes
+
+| File | Contents |
+|------|----------|
+| `/tmp/ntpd.d/openmanet.conf` | The ntpd configuration for mesh time, included by the ntpd init script |
+| `/var/etc/ntp.keys` | The broadcast key, readable by root and the ntp group only, rebuilt at every boot |
+| `/etc/openmanetd/ntp.drift` | The node's oscillator frequency, copied from ntpd at most every 6 hours |
+
+Do not edit the first two by hand; openmanetd overwrites them.
+
+---
+
+## Troubleshooting
+
+**Clients stay unsynchronized.** Check that at least one node reports a GPS fix on the GNSS page and shows **GPS node · broadcasting** in the Mesh Time panel. Clients follow the next broadcast, so allow up to a minute after the GPS node is synchronized.
+
+**A node shows ORPHAN while a GPS node is up.** It does not hear authenticated broadcasts. Check that it has the same mesh passphrase and mesh ID as the GPS node, and that it reaches the GPS node over the mesh.
+
+**Mesh not configured yet.** Before the setup wizard has run there is no mesh passphrase to derive the key from, and the panel shows that as a configuration message.
