@@ -21,7 +21,8 @@ openmanetd manages `ntpd` on every node and decides each node's role on its own:
 | Node | Gets time from | Sends to the mesh |
 |------|----------------|-------------------|
 | GPS node (gpsd reports a receiver) | The receiver through gpsd, using PPS when the board has a PPS source | An authenticated NTP broadcast every 64 s |
-| Any other node | The broadcasts of the GPS nodes it hears | Nothing; it serves time to its EUDs |
+| Gateway without GPS | Internet NTP servers | An authenticated NTP broadcast every 64 s, unless a GPS node is heard |
+| Any other node | The broadcasts of the GPS nodes (or gateways) it hears | Nothing; it serves time to its EUDs |
 
 There is nothing to configure for the role. When gpsd reports a receiver, openmanetd adds the GPS reference clocks and the broadcast; when the receiver goes away, the node becomes a client again. A client that hears several GPS nodes lets ntpd choose between them, and a GPS node that loses its fix stops being chosen.
 
@@ -41,9 +42,20 @@ The Web UI shows **ORPHAN** on every node in this state, naming the anchor it fo
 
 To choose the anchor yourself, set `timesync.alwaysBroadcast: true` on one node. It broadcasts all the time, at stratum 7 when there is no GPS, so an elected anchor yields to it and no other node is elected while it is reachable. When a GPS node is present it keeps broadcasting, relaying the GPS time.
 
-### Internet time
+### Internet time on a gateway
 
-Nodes do not use internet NTP servers. Plain NTP to public servers is neither encrypted nor authenticated, so openmanetd removes the server list from the node's NTP settings. It keeps a copy in `/etc/openmanetd/ntp-servers.saved` and puts the list back if time sync is disabled.
+A gateway (a node with batman-adv `gw_mode server`, which carries the mesh's internet uplink) without a GPS receiver takes time from internet NTP servers and broadcasts it to the mesh. So a mesh with an uplink but no GPS node gets real time instead of orphan time:
+
+- The servers are the node's original NTP server list (see below), or OpenWrt's `openwrt.pool.ntp.org` servers if none was saved.
+- A GPS node always wins. A gateway stops broadcasting once it hears a GPS node steadily (about eight minutes after the GPS node's first broadcast), and starts again about eleven minutes after the last GPS broadcast it heard.
+- Several gateways all broadcast; they serve the same internet time.
+- If the uplink fails, the gateway falls back to orphan mode, and the time anchor election above takes over.
+
+On the gateway, the Mesh Time panel shows the role as **Gateway** and the source as **Internet NTP** with the server's address.
+
+Internet NTP is plain NTP: neither encrypted nor authenticated. Someone who can tamper with the gateway's internet traffic could shift its clock, and the gateway would pass that time on to the mesh, authenticated with the mesh key. A GPS node is the stronger source when one is available.
+
+Other nodes do not use internet NTP servers. openmanetd removes the server list from every node's NTP settings, keeps a copy in `/etc/openmanetd/ntp-servers.saved` (which a gateway reads), and puts the list back if time sync is disabled.
 
 ---
 
