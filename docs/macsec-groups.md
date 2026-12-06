@@ -10,7 +10,7 @@ description: Encrypt traffic for a subset of radios on the mesh with per-group M
 
 A MACsec group gives a subset of radios its own encrypted network on top of the shared mesh. Every radio still joins the mesh with the mesh-wide WPA3 passphrase, but traffic inside a group is encrypted again with a key only the group's members hold. A radio that is not in the group still forwards the group's frames across the mesh, but it cannot read them.
 
-There is no key server to run. One radio generates a group key, you copy it to the other members by QR code, and the members elect a key server among themselves. If that radio leaves, the rest elect another.
+There is no key server to run and no radio that has to be present. One radio generates a group key, you copy it to the other members by QR code, and whichever members are on the mesh elect a **key leader** among themselves. If the key leader leaves, the rest elect another within seconds. If the mesh splits, each side elects its own, and they settle on one again when the split heals.
 
 > **Status:** experimental. The software is complete, but group keying has not yet been run on real nodes (the Phase 0 bench tests are still owed). Treat it as a preview until those results are in.
 
@@ -31,7 +31,7 @@ Each group on a radio gets:
 
 Group addresses reuse the radio's host part of its mesh address. A radio at `10.41.25.72` is `10.201.25.72` in group 1, `10.202.25.72` in group 2, and so on up to group 8 (`10.208.x.y`). Because mesh host parts are unique, group addresses are unique too.
 
-The group key is a 32-byte connectivity association key (CAK) with a 16-byte name (CKN), both from the kernel's random number generator. Members use it to agree on a short-lived data key, which the elected key server rotates.
+The group key is a 32-byte connectivity association key (CAK) with a 16-byte name (CKN), both from the kernel's random number generator. Members use it to agree on a short-lived data key, which the key leader rotates. Any member can be key leader: the one with the lowest MAC address wins the election.
 
 ---
 
@@ -70,7 +70,7 @@ The mesh-join code (Settings → Wireless → Share Mesh) and a group code are s
 | **Failed** | The supplicant stopped or MKA reported a failure | See [Troubleshooting](#troubleshooting) |
 | **Disabled** | The key is stored but the group is off on this radio | Turn it on with the toggle |
 
-**Peers** is the number of other members this radio can hear. **Key server** shows `This node` or the MAC address of the member handing out data keys. **Fingerprint** is a short code derived from the key: two radios with the same fingerprint hold the same key, which lets you check a join without showing the key.
+**Peers** is the number of other members this radio can hear. **Key leader** shows `This node` or the MAC address of the member currently elected to hand out data keys. **Fingerprint** is a short code derived from the key: two radios with the same fingerprint hold the same key, which lets you check a join without showing the key.
 
 ## Rotate a key or handle a lost radio
 
@@ -101,7 +101,7 @@ Check the supplicant for group N (here group 1):
 wpa_cli_macsec -p /var/run/wpa_supplicant_macsec/grp1 -i bat0.3001 status
 ```
 
-`Secured=Yes` and a non-zero `live_peers` mean the group is up. `Is Key Server` and `key_server_sci` show the elected key server.
+`Secured=Yes` and a non-zero `live_peers` mean the group is up. The supplicant calls the key leader the *key server* (its MKA name): `key_server_sci` is the key leader's ID. Ignore `Is Key Server`, which always reads `No` in this supplicant version.
 
 Check the MACsec device and its peers (one receive channel per live peer):
 
@@ -115,7 +115,7 @@ Read the supplicant log (it logs to syslog as `wpa_supplicant`):
 logread -e wpa_supplicant
 ```
 
-**After a mesh split heals,** a radio that rejoins should reach the rest of its group within about 15 seconds. The supplicant shipped with group keying carries a fix for an upstream issue where the key server missed a returning radio's key. As a safety net, openmanetd checks every 5 seconds: if the key server is missing a live member's key, or members stay unable to see each other, for 20 seconds, it restarts that group's supplicant, at most every 30 seconds. Each restart logs a warning:
+**After a mesh split heals,** a radio that rejoins should reach the rest of its group within about 15 seconds. The supplicant shipped with group keying carries a fix for an upstream issue where the key leader missed a returning radio's key. As a safety net, openmanetd checks every 5 seconds: if the key leader is missing a live member's key, or members stay unable to see each other, for 20 seconds, it restarts that group's supplicant, at most every 30 seconds. Each restart logs a warning:
 
 ```sh
 logread -e "missed a member's key"
