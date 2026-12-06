@@ -116,7 +116,7 @@ Press **Leave group** under **This Node's Group** and confirm. This stops the gr
 
 - **One group per radio.** Joining or creating another group replaces it.
 - **Members can reach each other's radios**, the same as on the plain mesh: any member can reach another member's web UI and SSH.
-- **Internet through a meshgate:** a meshgate in a group serves only that group. Until gateway selection is group-aware, a member whose best batman gateway belongs to another group keeps its previous default route, so internet access can fail when another group's meshgate is closer. Put a meshgate in the group and keep it the nearest one while testing.
+- **Internet goes through the group's own meshgates.** A meshgate in a group serves only that group, and members only route through meshgates in their own group, even when another group's meshgate is closer. They take batman's best gateway when it is in the group, otherwise the group's meshgate with the best link. A group with no meshgate has no internet; radios in other groups cannot lend theirs.
 - **Mixed groups and plain mesh:** a radio in no group can reach only other radios in no group.
 - **Remote links (BLOS)** still join batman meshes as before; groups ride on top of them.
 - **Broadcast and multicast inside a group are flooded.** batman-adv cannot see into MACsec frames to optimise them, so a group's broadcasts and multicast (ARP, DHCP, alfred, push-to-talk) reach every radio on the mesh, still encrypted. Radios in no group also pass these frames into their own local network, where devices discard them.
