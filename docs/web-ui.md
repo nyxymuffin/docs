@@ -10,7 +10,7 @@ description: Browser-based management and operations interface for OpenMANET nod
 
 The OpenMANET Web UI is the primary browser-based interface for managing a node and operating it in the field. It's served by `openmanetd` on every node and replaces the need to dig into LuCI or the shell for the vast majority of day-to-day tasks: first-boot provisioning, push-to-talk voice, mesh topology inspection, GPS, BLOS configuration, hostname / wireless / network changes, firmware upgrades, and live log inspection.
 
-The UI is a React single-page app embedded directly in the `openmanetd` binary. It talks to the daemon over [Connect RPC](./openmanetd/protobuf-api.md), so anything the Web UI can do, an external tool can do too — the Web UI just happens to be the most convenient client.
+The UI is a React single-page app embedded directly in the `openmanetd` binary. It talks to the daemon over [Connect RPC]({% link openmanetd/protobuf-api.md %}), so anything the Web UI can do, an external tool can do too — the Web UI just happens to be the most convenient client.
 
 **The new WebUI should be considered experimental**
 Over time as we get to feature parity with what we want from the OpenWRT interface, the new UI will become the primary way to configure and manage your OpenMANET node.
@@ -85,16 +85,19 @@ The Comms page is the operational view for voice on the mesh. It mirrors the [Co
 
 Highlights:
 
-- **PTT ring** — large hold-to-talk button driven by the browser's microphone (`getUserMedia`), encoded to Opus in-page via WebCodecs.
+- **PTT ring** — large hold-to-talk button driven by the browser's microphone (`getUserMedia`), encoded to P25 IMBE in-page by the vocoder compiled to WebAssembly.
 - **Mic meter & RX waveform** — real-time visualization of outgoing mic level and incoming audio.
-- **Channel grid** — per-channel RX and TX toggles plus bulk "all on / all off" controls. Channels match the talkgroups configured in `openmanetd`.
+- **Channel grid** — per-channel RX and TX toggles plus bulk "all on / all off" controls. Channels match the talkgroups configured in `openmanetd`. Double-click a channel's label to rename it; names are stored on the node, so every browser sees them.
+- **Who's talking** — the receiving channel shows the talker's P25 radio ID (for example `CH 2 · RID 1001`), and the line under the hostname shows this node's own radio ID.
+- **Encryption chip** — **SECURE · KID …** when the active channel is [encrypted](./comms/encryption), **CLEAR** otherwise.
 - **Audio controls** — speaker / mic volume, mute, output device picker, input device picker.
 - **Audio file TX** — upload a clip and transmit it on a chosen channel (one-shot or looped).
 - **Transcript** — offline speech-to-text powered by whisper.cpp compiled to WASM. The model is fetched once and cached; per-channel silence detection triggers transcription. The model is managed from **Settings → General → Whisper Manager**.
 - **VOX** — voice-activated transmit with adjustable threshold and hangtime.
 - **System log** — local log of WebSocket events, RPC calls, and audio pipeline state for troubleshooting.
+- **P25 / FNE Gateway panel** (under **AUDIO**) — set this node's radio ID, import KFDtool `.ekc` keys, choose which talk groups are encrypted, and configure the [DVM FNE gateway](./comms/fne-gateway). Passwords and keys entered here are write-only. Saving restarts comms.
 
-Audio flows over a binary WebSocket from the browser into `openmanetd`'s `WebCommsService`, which feeds the same Opus-over-multicast-RTP pipeline used by hardware PTT clients. A browser is fully interoperable with native nodes on the mesh.
+Audio flows over a binary WebSocket from the browser into `openmanetd`'s `CommsService`, which feeds the same IMBE-over-multicast-RTP pipeline used by hardware PTT clients, encrypting and decrypting on the node for encrypted talk groups. A browser is fully interoperable with native nodes on the mesh.
 
 ![Web Comms](./pics/web-ui/web-comms.png)
 
