@@ -9,7 +9,7 @@ description: Getting started with the OpenMANET protobuf API using ConnectRPC SD
 
 # Protobuf API
 
-The OpenMANETd daemon exposes a protobuf-based API via [ConnectRPC](https://connectrpc.com/). The schema is published on the Buf Schema Registry at [buf.build/openmanet/protobufs](https://buf.build/openmanet/protobufs), which provides auto-generated SDKs for multiple languages. For curl-based examples and a full endpoint reference, see the [OpenMANETd Daemon](../openmanetd.md) page.
+The OpenMANETd daemon exposes a protobuf-based API via [ConnectRPC](https://connectrpc.com/). The schema is published on the Buf Schema Registry at [buf.build/openmanet/protobufs](https://buf.build/openmanet/protobufs), which provides auto-generated SDKs for multiple languages. For curl-based examples and a full endpoint reference, see the [OpenMANETd Daemon]({% link openmanetd.md %}) page.
 
 ---
 
@@ -29,7 +29,7 @@ All services are under the `openmanet.service.v1` package:
 | `StationService` | `ListStations`, `GetStation` | Connected station statistics |
 | `StatusService` | `GetServiceStatus` | Mesh health and connectivity status |
 | `GNSSService` | `GetGNSSStatus`, `GetGNSSConfig`, `UpdateGNSSConfig` | GPS position and configuration |
-| `CommsService` | `GetCommsStatus`, `StreamAudioTx`, `StreamAudioRx` | Voice communications and push-to-talk |
+| `CommsService` | `GetCommsStatus`, `StreamAudioTx`, `StreamAudioRx`, `SetTalkGroupName`, `GetP25Config`, `UpdateP25Config`, `ImportKeyContainer` | Voice communications and push-to-talk, talk group names, P25 radio ID, encryption, and the FNE gateway |
 
 ---
 

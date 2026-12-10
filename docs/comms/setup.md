@@ -11,8 +11,10 @@ description: Enable push-to-talk comms on an OpenMANET node — config keys, con
 
 Before enabling comms, make sure:
 
-- [`openmanetd`](../openmanetd.md) is installed and running on the node.
+- [`openmanetd`]({% link openmanetd.md %}) is installed and running on the node.
 - For hardware control sources (`openvlm`, `nanoptt`), the audio device and PTT source are physically attached before you start the daemon. Web mode (`web`) has no hardware requirement.
+- The `imbe-vocoder` package is installed. It provides `/usr/bin/imbe-vocoder`, which every node uses for P25 voice, and the `openmanetd` package depends on it, so it installs automatically.
+- Every node on the mesh runs a P25 build. Nodes still on an Opus build can't hear P25 nodes, and the other way round.
 
 ---
 
@@ -37,13 +39,14 @@ Pick the control source that matches how you want to key the mic:
 
 
 ### Config File
-Add a `comms:` block to `/etc/openmanet-comms/config.yml`:
+Add a `comms:` block to `/etc/openmanetd/config.yml`:
 
 ```yaml
 comms:
   enable: true
   controlSource: openvlm     # openvlm | roip | web | nanoptt
   debug: false             # Debug-level logging while you're bringing the node up
+  radioId: 1234567         # this node's P25 radio ID (1-16777215), unique per node
 ```
 
 A few things to know about where these keys live:
@@ -51,14 +54,15 @@ A few things to know about where these keys live:
 - The mesh interface is **not** under `comms:`. It's the global `meshNetInterface` key (default `br-ahwlan`), read once by the comms manager at startup.
 - The multicast talk groups (`McastPorts`) are also **not** under `comms:`. They are loaded from the global talk-groups config, so the same definitions can be reused by other subsystems that need them.
 - `openmanetd` hot-reloads the config file when it changes, but toggling `comms.enable` is a full enable/disable cycle — be ready for the log to show the subsystem stopping and restarting.
+- The radio ID, [encryption]({% link comms/encryption.md %}) and the [FNE gateway]({% link comms/fne-gateway.md %}) can also be set in the web UI: Comms page → **AUDIO** → **P25 / FNE Gateway**. Saving there restarts comms.
 
 ---
 
 ## 4. Multicast talk groups
 
-Comms needs **at least one** multicast talk group configured at the global level before it can start. Each talk group is defined by its multicast address and port; comms will open an RTP sender, an RTCP sender on `port + 1`, and an RTP receiver for each one.
+Every node has the same five talk groups, channels 1–5 on `239.192.41.1`, ports 38801, 38803, 38805, 38807 and 38809. Comms opens an RTP sender, an RTCP sender on `port + 1`, and an RTP receiver for each one.
 
-On first startup **only the first talk group** is send/receive-enabled. If you've defined more than one, the rest start dormant. To activate additional groups without restarting the daemon, use the runtime toggles described in step 6.
+On first startup **only the first talk group** is send/receive-enabled; the other four start dormant. To activate them without restarting the daemon, use the runtime toggles described in step 6 (in the web UI, the channel grid's RX and TX toggles).
 
 ---
 
@@ -76,7 +80,7 @@ On first startup **only the first talk group** is send/receive-enabled. If you'v
 
 1. Set `controlSource: web` in the config and make sure `comms.enable: true`.
 2. Restart `openmanetd`. In web mode, the malgo audio backend is **never initialized**, so device-open failures cannot stop the daemon from starting — this is the mode to use on any node whose sound card isn't supported or isn't present.
-3. Open the OpenMANET web UI on the node, navigate to the comms page, and press the on-screen PTT button. The browser captures mic audio, encodes it with Opus in-browser, and streams it to the daemon over RPC; inbound audio flows back the same way for the browser to decode.
+3. Open the OpenMANET web UI on the node, navigate to the comms page, and press the on-screen PTT button. The browser captures mic audio, encodes it to IMBE in-browser (WebAssembly), and streams it to the daemon over RPC; inbound audio flows back the same way for the browser to decode.
 4. No audio hardware, no ALSA config, no HID dongle.
 
 ---
@@ -103,7 +107,7 @@ With `debug: true` in the comms config, transmit on the node and watch `openmane
   ```
 
   Healthy pipeline: `dropped=0`, `encode_errors=0`, `encode_dur_max` well below `frame_budget` (20 ms), `capture_gap_max` near 20 ms, `capture_late=0`.
-- **On the receiving node**: the first packet of a new talker logs `comms: RTP SSRC changed; jitter buffer reset`. That's the expected behavior, not an error.
+- **On the receiving node**: the first packet of a new talker logs `comms: RTP SSRC changed; jitter buffer reset`. That's the expected behavior, not an error. In the web UI, the receiving channel shows the talker's radio ID (for example `CH 1 · RID 1234567`).
 
 On the network, a `tcpdump` on the mesh interface during PTT should show RTP packets on the talk group's multicast address and RTCP Sender Reports every 5 seconds on `port + 1`:
 
@@ -121,10 +125,20 @@ The per-cycle stats line from step 7 is the primary diagnostic. Use it as the en
 
 | You see | What it means | What to do |
 |---|---|---|
-| `dropped > 0` | The encode-and-send loop occasionally takes longer than 200 ms cumulative, and the capture queue filled up. | Lower `encoderComplexity` (try 3), or raise `captureLatencyMs`. |
-| `encode_dur_max ≈ frame_budget` (20 ms) | libopus encode is starving the audio thread. | Lower `encoderComplexity`. Default is already 5 — try 3 on slow MIPS targets. |
+| `dropped > 0` | The encode-and-send loop occasionally takes longer than 200 ms cumulative, and the capture queue filled up. | Raise `captureLatencyMs`, and look for other load on the CPU. |
+| `encode_dur_max ≈ frame_budget` (20 ms) | The node's CPU can't keep up with the IMBE vocoder helper. | Find what else is contending for the CPU. |
 | `capture_late > 0` or `capture_gap_max ≫ 20 ms` | The audio capture callback thread is being preempted by other CPU load. | Raise `captureLatencyMs` (try 80, then 120). Hunt down whatever else is contending for CPU. |
-| `encode_errors > 0` | libopus is failing under pressure on this node. | Look at the surfaced error in the Debug log — it tells you exactly why. |
+| `encode_errors > 0` | The vocoder helper is failing on this node. | Look at the surfaced error in the Debug log — it tells you exactly why. |
 | `dropped=0 encode_errors=0` but remote listeners still hear stutter | The bottleneck is downstream of the encoder — either the kernel's send buffer or the wire itself. | Check `SO_SNDBUF` on the multicast sockets (`net.core.wmem_max` sysctl) and pcap the wire to look for jitter or loss. |
 
 If the daemon refuses to enable comms at all, check the log for a `control source` error — an unknown `controlSource` value fails `Validate()` synchronously on enable, before the background goroutine is spawned, so typos surface immediately.
+
+Other errors that stop comms from starting:
+
+| Log shows | Cause | Fix |
+|---|---|---|
+| `imbe helper /usr/bin/imbe-vocoder …: no such file or directory` | The `imbe-vocoder` package isn't installed. | Install it, or point `comms.vocoderPath` at the helper. |
+| An error naming a key ID or the key file | An encrypted talk group's key is missing or the key file can't be read. Comms won't run a secure talk group in the clear. | See [Encrypted talk groups]({% link comms/encryption.md %}). |
+| `Current board does not support Comms features` | Comms only starts on boards known to support it. | Use a supported board — see [Hardware]({% link hardware.md %}). |
+
+Nothing heard from other nodes? Check that every node is on a P25 build (Opus and P25 nodes can't hear each other), and that both sides agree on encryption for the talk group: an encrypted talk group drops clear calls, and a node drops encrypted calls it has no key for.
